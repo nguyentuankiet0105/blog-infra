@@ -9,6 +9,36 @@ services:
       - "5432:5432"
     volumes:
       - blog-platform-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rootuser"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: ../auth-admin-service
+      target: build
+    env_file:
+      - ../auth-admin-service/.env.docker
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  auth-admin-service:
+    build:
+      context: ../auth-admin-service
+    container_name: auth-admin-service
+    env_file:
+      - ../auth-admin-service/.env.docker
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   blog-platform-pgdata:
